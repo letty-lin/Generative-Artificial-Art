@@ -1,0 +1,61 @@
+# ASCII 动画合集
+
+用 Python（pygame + numpy）把 3D 点云画成彩色字符的小动画。
+原理：先用公式生成大量 3D 点，每帧投影到 88×74 的字符格里，点越密越亮就用越"实"的字符。
+
+## 运行
+
+需要 Python 3.9+：
+
+```bash
+python3 -m venv venv
+./venv/bin/pip install -r requirements.txt
+./venv/bin/python lantern_ascii.py
+```
+
+通用按键：`Space` 暂停 · `R` 从头开始 · `S` 截图 · `Esc` 退出。
+
+无窗口截单帧（用来检查画面）：
+
+```bash
+./venv/bin/python lantern_ascii.py --shot 17 out.png
+```
+
+## 四个动画
+
+| 文件 | 内容 | 时长 | 预览 |
+|---|---|---|---|
+| `lantern_ascii.py` | 灯笼：细绳垂下、金骨架逐根画出、红灯面像水一样充满、点亮、流苏垂落摆动、火星与远景烟花、福字被一股火星绕灯拼成 | 23 秒，无缝循环 | `previews/lantern.png` |
+| `sky_lanterns.py` | 孔明灯：星空、山与湖面倒影，暖橙色孔明灯从右下角湖面一盏盏点亮升空，有一盏大灯由远飘近再远去 | 16 秒，无缝循环 | `previews/sky_lanterns.png` |
+| `racket_ascii.py` | 球拍：红拍框白拍线随一颗上升的绿球同时长出，球到拍面中心即被打出，拍头转角度，不断有新球 | 持续循环打球 | `previews/racket.png` |
+| `christmas_room.py` | 圣诞树：松枝裙摆一层层落下，先白热再冷却成绿；白色光点绕树一圈圈画出金色灯带；彩球沿灯带弹出，树顶星星亮起，三份小礼物落下。房间只留壁炉，树和火互相映出暖光；两层飘雪。字符格更细（120×92） | 14 秒，无缝循环 | `previews/christmas_room.png` |
+
+## 动画 + 代码同屏（录视频用）
+
+上面画面、下面代码一行行敲出来，和原视频一样：
+
+```bash
+./venv/bin/python showcase.py christmas_room
+```
+
+把最后换成 `lantern_ascii`、`sky_lanterns` 或 `racket_ascii` 即可。打字速度是文件顶部的 `CPS`，代码区高度是 `PANEL_H`。
+录屏：Mac 按 `Cmd+Shift+5`，框住窗口录制。
+
+## 想改的话，从这里下手
+
+- **灯笼**：颜色在文件顶部（`RED`、`GOLD`）；时间线写在文件开头的注释里；福字大小是 `build()` 里的 `size = 1.15`。
+- **孔明灯**：灯的数量 `N_LANT`、循环时长 `LOOP`、大灯参数在 `HERO` 相关的几行。
+- **圣诞房间**：裙摆时间 `T_TIER0, T_TIER_STEP, T_DROP`；灯带 `TG0, TGD`、圈数在 `garland_pos()` 的 `3.6`；彩球颜色在 `build_scene()` 的 `cols`；礼物 `boxes`；壁炉火焰数量 `FLAME_N`；字符格 `CW, CH, COLS, ROWS`。
+- **球拍**：击球间隔 `PERIOD`、击球点 `P0`、拍面转角 `KEYS`、球拍大小 `SCALE`。
+
+## archive/
+
+`christmas_room_v1.py` 是第一版圣诞房间（蜡烛、藤编树裙、密灯），后来按“裙摆落下+灯带”的思路重做。
+
+`tennis_serve.py` 是网球发球的第一版（像素人素材转字符），后来改成了不出现人的球拍版，这一版留作存档。
+你实际运行时的截图保存在 `previews/tennis_serve_screenshot.png`。
+素材在 `archive/assets/`（`sprite_sheet_48.png` 为发球动作精灵图）。运行方式：
+
+```bash
+./venv/bin/python archive/tennis_serve.py
+```
