@@ -21,6 +21,7 @@ COLS, ROWS = WORLD_W * DETAIL, WORLD_H * DETAIL
 W, H = COLS * CW, ROWS * CH
 MONO = "consolas,menlo,dejavusansmono,couriernew,monospace"
 BACKGROUND = (7, 8, 17)
+BLACK = (0, 0, 0)
 X, Y = np.meshgrid(np.arange(COLS) / DETAIL, np.arange(ROWS) / DETAIL)
 HORIZON = 52
 SUN_X, SUN_Y = 91, 52.0
@@ -52,6 +53,10 @@ def skyline(x):
     return HORIZON + .4 * np.sin(x * .19) + .8 * np.sin(x * .078 + .6) - .4 * np.cos(x * .41)
 
 
+def shoreline(x):
+    return 61 + 3.5 * np.sin(x * .032 + .4) + 1.2 * np.sin(x * .15)
+
+
 def line(cells, points, color, glyph=None):
     """Stamp a connected stroke in character cells."""
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
@@ -72,7 +77,7 @@ def landscape():
     """Build the terrain, deck material, and road markings as separate layers."""
     rng = np.random.default_rng(86)
     ridge = skyline(X)
-    bank = 61 + 3.5 * np.sin(X * .032 + .4) + 1.2 * np.sin(X * .15)
+    bank = shoreline(X)
     water = Y > bank
     land = (Y >= ridge) & ~water
     depth = np.maximum((Y - HORIZON) / 49, 0) ** (1 / 1.06)
@@ -109,17 +114,18 @@ def landscape():
         dark = 15 if abs(lane[y, x]) < .11 else 0
         roadway[x, y] = (".:;=+o"[rng.integers(6)],
                          (151 + grain - dark, 132 + grain - dark, 129 + grain - dark))
-    markings = {}
+    markings, rails = {}, {}
     depths = np.linspace(0, 1.04, 150)
     for side in (-1.0, 1.0):
-        line(markings, list(zip(*road(depths, side))), (183, 144, 120))
-        line(markings, list(zip(*road(depths, side * .91))), (136, 115, 104), ".")
+        x, y = road(depths, side)
+        line(rails, list(zip(x, y + .5)), (142, 142, 142))
+        line(rails, list(zip(x, y)), (232, 232, 232))
     line(markings, list(zip(*road(depths))), (192, 152, 96), ":")
     for lane_edge in (-.49, .49):
         for start in np.arange(.16, 1.04, .055):
             points = zip(*road(np.linspace(start, start + .020, 4), lane_edge))
             line(markings, list(points), (167, 152, 137), "-")
-    return scene, roadway, markings
+    return scene, roadway, markings, rails
 
 
 def timed_line(cells, points, starts, color, glyph=None):
@@ -134,9 +140,8 @@ def timed_line(cells, points, starts, color, glyph=None):
 def bridge():
     """Two steel ribs follow the deck and occlude the traffic drawn beneath."""
     ribs, hangers = {}, {}
-    steel = (126, 74, 74)
-    shadow = (63, 38, 51)
-    highlight = (170, 97, 83)
+    crossbrace = (147, 147, 147)
+    hanger_ink = (125, 125, 125)
 
     def arch(span, side):
         x, y = road(.18 + .49 * span, side)
@@ -150,18 +155,20 @@ def bridge():
             top = arch(hanger, side)
             bottom = road(.18 + .49 * hanger, side)
             points = list(zip(np.linspace(top[0], bottom[0], 21), np.linspace(top[1], bottom[1], 21)))
-            timed_line(hangers, points, np.linspace(start, start + .31, 20), shadow, "|")
-        timed_line(hangers, [arch(hanger, -1.05), arch(hanger, 1.05)], [start], steel)
+            timed_line(hangers, points, np.linspace(start, start + .31, 20), hanger_ink, "|")
+        timed_line(hangers, [arch(hanger, -1.05), arch(hanger, 1.05)], [start], crossbrace)
+    underlay = {}
     for side in (-1.05, 1.05):
         x, y = arch(span, side)
         closure = 1 - np.abs(2 * (span[:-1] + span[1:]) * .5 - 1)
         starts = ARCH_START + (ARCH_CLOSE - ARCH_START) * closure
-        timed_line(ribs, list(zip(x, y + 1)), starts, shadow, "#")
-        timed_line(ribs, list(zip(x, y)), starts, highlight if side > 0 else steel)
+        timed_line(underlay, list(zip(x, y + .5)), starts, (146, 146, 146))
+        white = 237 if side > 0 else 217
+        timed_line(ribs, list(zip(x, y)), starts, (white,) * 3)
         for depth in (.18, .67):
             x0, y0 = road(depth, side)
-            timed_line(ribs, [(x0, y0 - 2), (x0 + side, y0 + 3)], [ARCH_START], steel, "#")
-    return ribs, hangers
+            timed_line(underlay, [(x0, y0 - 2), (x0 + side, y0 + 3)], [ARCH_START], crossbrace, "#")
+    return {**underlay, **ribs}, hangers
 
 
 def road_lights(roadway):
@@ -187,33 +194,60 @@ def road_lights(roadway):
 
 
 def foreground():
-    """Rock faces and branches frame the road and make the overlook feel high."""
+    """Cut the overlook and foliage out as a solid black silhouette."""
     rng = np.random.default_rng(101)
-    cells = {}
     rock_top = np.interp(X, [0, 10, 18, 24, 33, 41, 52, 60, 69, 79, 82],
                          [66, 66, 71, 78, 79, 84, 85, 90, 90, 96, 103])
-    rock_top += .65 * np.sin(X * .68)
-    for y, x in zip(*np.where(Y >= rock_top)):
-        edge = y - rock_top[y, x]
-        shelf = .5 + .5 * math.sin(X[y, x] * .43 + Y[y, x] * 1.1)
-        light = .12 + (.73 if edge < 2 else .43) * shelf * rng.uniform(.55, 1)
-        light *= np.interp(X[y, x], [0, 21, 40, 77], [.37, .45, 1, .64])
-        color = tuple(int(dark + light * tint) for dark, tint in zip((24, 26, 35), (123, 100, 97)))
-        cells[x, y] = ("_/-:=+%#"[rng.integers(8)], color)
+    rock_top += .8 * np.sin(X * .68) + .41 * np.sin(X * 1.91)
+    silhouette = {pos: (" ", BLACK) for pos in zip(*np.where((Y >= rock_top).T))}
 
-    for root, crown, height in [((13, 82), (13, 65), 13), ((5, 76), (4, 64), 10),
-                                ((24, 86), (21, 73), 9), ((119, 91), (114, 78), 8)]:
-        line(cells, [root, crown], (59, 40, 46), "|")
-        for _ in range(20):
-            tip_x = crown[0] + rng.normal(0, height * .46)
-            tip_y = crown[1] + rng.uniform(-height * .43, height * .46)
-            branch = (root[0] * .33 + crown[0] * .67, root[1] * .33 + crown[1] * .67)
-            line(cells, [branch, (tip_x, tip_y)], (55, 37, 43))
-            for _ in range(12):
-                x, y = grid(tip_x + rng.normal(0, 1.5), tip_y + rng.normal(0, .9))
-                brightness = rng.integers(23, 64)
-                cells[x, y] = (".:,*+"[rng.integers(5)],
-                               (brightness + 19, brightness, brightness - 4))
+    trees = (((13, 82), (13, 67), 10), ((5, 76), (4, 64), 8),
+             ((24, 86), (21, 74), 8), ((119, 92), (115, 82), 6))
+    for root, crown, size in trees:
+        for offset in (-.6, -.2, .2, .6):
+            line(silhouette, [(root[0] + offset, root[1]), crown], BLACK, " ")
+        for _ in range(18):
+            tip_x = crown[0] + rng.normal(0, size * .47)
+            tip_y = crown[1] + rng.uniform(-size * .54, size * .46)
+            branch = (root[0] * .28 + crown[0] * .72, root[1] * .28 + crown[1] * .72)
+            line(silhouette, [branch, (tip_x, tip_y)], BLACK, " ")
+            rx, ry = rng.uniform(1.4, 3.5), rng.uniform(.8, 2.3)
+            oval = ((X - tip_x) / rx) ** 2 + ((Y - tip_y) / ry) ** 2
+            fringe = .16 * np.sin(X * 3.7 + Y * 4.1)
+            for x, y in zip(*np.where((oval + fringe < 1).T)):
+                silhouette[x, y] = (" ", BLACK)
+    return silhouette
+
+
+def glint_sites(land, roadway, foreground_mask):
+    """Pick fixed water positions clear of the bridge deck and silhouettes."""
+    rng = np.random.default_rng(114)
+    sites = []
+    for x, y in zip(*np.where(((Y > shoreline(X) + 3) & (X > 62) & (Y < 95)).T)):
+        if (x, y) not in land and (x, y) not in roadway and (x, y) not in foreground_mask:
+            sites.append((x, y))
+    return [sites[index] for index in rng.choice(len(sites), 59, replace=False)]
+
+
+def water_glints(sites, time):
+    """Give each water reflection its own short, offset rise and fall."""
+    elapsed = time - (SUN_START + .85)
+    if elapsed <= 0:
+        return {}
+    interval = .34
+    latest = int(elapsed / interval)
+    cells = {}
+    for index in range(max(0, latest - 4), latest + 1):
+        age = elapsed - index * interval
+        duration = .79 + .14 * (index % 4)
+        if not 0 < age < duration:
+            continue
+        strength = math.sin(math.pi * age / duration)
+        if strength < .15:
+            continue
+        char = "+**+x."[index % 6] if strength > .56 else "."
+        white = round(255 * strength)
+        cells[sites[index % len(sites)]] = (char, (white,) * 3)
     return cells
 
 
@@ -221,7 +255,6 @@ def foreground():
 TEXTURE = np.random.default_rng(95).random(X.shape)
 SKY_GLYPHS = np.array(list("   `.,:;'il!o"))
 WATER_GLYPHS = np.array(list(" `.,:_~"))
-SUN_GLYPHS = np.array(list(".:oO#%@"))
 SKY_STOPS = (0, .09, .27, .49, .72, 1)
 SUNSET_COLORS = ((255, 202, 113), (247, 122, 60), (207, 59, 127),
                  (123, 52, 131), (49, 48, 114), (23, 34, 83))
@@ -260,16 +293,18 @@ def atmosphere(time):
     sky_bg = sky * ((.32 + .17 * arrival) * early)[..., None]
     sky_ink = sky * (1.02 + .30 * volume)[..., None]
     sky_density = (.15 + .55 * volume) * (.47 + .53 * sunlit) * early
-    sky_chars = SKY_GLYPHS[np.minimum(len(SKY_GLYPHS) - 1,
-                                     (sky_density * 8 + TEXTURE * 5).astype(int))]
-
-    radius = 1 + 6.9 * smooth(SUN_START, 13, time)
-    disc = np.hypot(dx, dy * 1.55)
-    solar = (1 - smooth(radius - .7, radius + .4, disc)) * ignition * (1 - .62 * dusk)
+    radius = 1.3 + 6.5 * smooth(SUN_START, 13, time)
+    disc = np.hypot(dx, dy * 1.55) / radius
+    core = np.exp(-1.1 * disc ** 2)
+    center = np.exp(-5.6 * disc ** 2)
+    spill = np.exp(-.27 * disc ** 2)
+    solar = (.71 * core + .24 * spill) * ignition * (1 - .65 * dusk)
     sun_ink = np.array((255, 239, 190)) - dusk * np.array((3, 52, 84))
     sky_ink += solar[..., None] * (sun_ink - sky_ink)
-    sky_bg += solar[..., None] * (sun_ink * .55 - sky_bg)
-    sky_chars = np.where(solar > .17, SUN_GLYPHS[(solar * 3.4 + TEXTURE * 2.5).astype(int)], sky_chars)
+    sky_bg += solar[..., None] * (sun_ink * (.55 + .10 * center[..., None]) - sky_bg)
+    sky_density += .61 * solar
+    sky_chars = SKY_GLYPHS[np.minimum(len(SKY_GLYPHS) - 1,
+                                     (sky_density * 8 + TEXTURE * 5).astype(int))]
 
     water_depth = np.clip((Y - 62) / 36, 0, 1)
     wave = (np.sin(Y * (1.62 - .33 * water_depth) + X * .12 + time * 1.9
@@ -280,7 +315,7 @@ def atmosphere(time):
     reflection = np.exp(-((dx + wave * 2) / (13 + 31 * water_depth)) ** 2)
     wet_distance = np.hypot(dx * .98, (Y - 61) * 1.6)
     reflected_light = reflection * (1 - smooth(reach - 15, reach, wet_distance))
-    reflected_light *= ignition * (.20 + .80 * glints) * (1 - .52 * dusk)
+    reflected_light *= ignition * (.17 + .51 * glints) * (1 - .52 * dusk)
     river_base = np.array((64, 48, 84))
     river = river_base + reflected_light[..., None] * (sun_ink - river_base)
     water_level = (.10 + .24 * glints) * smooth(1.1, 3.0, time) + .45 * reflected_light
@@ -318,9 +353,11 @@ def cityscape():
             for col in range(x0, x1 + 1):
                 for row in range(y0, y1 + 1):
                     if row == y0:
-                        char, ink = "_", (91, 77, 92)
+                        char, ink = "_", (204, 204, 204)
                     elif col == x0 or col == x1:
-                        char, ink = "|", facade
+                        slope = (row - y0) / max(1, y1 - y0)
+                        white = round(194 - 56 * slope)
+                        char, ink = "|", (white,) * 3
                     elif (row - y0) % 4 == 1:
                         char, ink = ".", (72, 64, 79)
                     else:
@@ -336,8 +373,8 @@ def cityscape():
                 midpoint = (x + span) * .5
                 step = min(.72, height * .12)
                 line(cap, [(x + .52, roof), (x + .52, roof - step),
-                           (span - .52, roof - step), (span - .52, roof)], (106, 85, 104))
-                line(cap, [(midpoint, roof - step), (midpoint, roof - height * .27)], (121, 94, 117), "|")
+                           (span - .52, roof - step), (span - .52, roof)], (190, 190, 190))
+                line(cap, [(midpoint, roof - step), (midpoint, roof - height * .27)], (178, 178, 178), "|")
                 for position, (char, ink) in cap.items():
                     buildings[position] = (char, ink, start + .48)
             x = span + rng.uniform(.5, 1.1)
@@ -374,14 +411,19 @@ def falling_sparks(time):
     return cells
 
 
-def reveal(strokes, time):
+def reveal(strokes, time, shimmer=False):
     """A brief bright leading edge fades into the material behind it."""
     cells = {}
     for (x, y), (char, ink, start) in strokes.items():
         age = time - start
         if age >= 0:
             flash = .40 * max(0, 1 - age / .34)
-            color = tuple(round(channel + (232 - channel) * flash) for channel in ink) if flash else ink
+            if shimmer:
+                phase = ((x + .47 * y) / DETAIL - 22 * time) % 44
+                glint = max(0, 1 - abs(phase - 22) / 5) ** 2
+                flash = max(flash, .95 * glint)
+            peak = 255 if shimmer else 232
+            color = tuple(round(channel + (peak - channel) * flash) for channel in ink) if flash else ink
             cells[x, y] = (char, color)
     return cells
 
@@ -458,22 +500,25 @@ class Renderer:
         pygame.font.init()
         self.font = pygame.font.SysFont(MONO, FONT_PX)
         self.glyphs = {}
-        land, roadway, markings = landscape()
+        land, roadway, markings, rails = landscape()
         horizon = skyline(np.arange(COLS) / DETAIL)
         self.land = {
             (x, y): (char, ink, .17 + .014 * x / DETAIL + .072 * max(0, y / DETAIL - horizon[x]))
             for (x, y), (char, ink) in land.items()
         }
-        self.rocks = {
+        woods = foreground()
+        self.woods = {
             (x, y): (char, ink, 1.15 + (.014 * max(0, x) + .045 * (ROWS - y)) / DETAIL
                      + .19 * math.sin((x // 8) * 1.7 + (y // 6)))
-            for (x, y), (char, ink) in foreground().items()
+            for (x, y), (char, ink) in woods.items()
         }
         self.roadway = self.road_reveal(roadway)
         self.markings = self.road_reveal(markings, delay=.29)
+        self.rails = self.road_reveal(rails, delay=.29)
         self.ribs, self.hangers = bridge()
         self.poles, self.bulbs, self.pools = road_lights(roadway)
         self.buildings, self.windows, self.stars = cityscape()
+        self.water_sites = glint_sites(land, {**roadway, **rails}, woods)
         self.backdrop = None
 
     @staticmethod
@@ -511,6 +556,7 @@ class Renderer:
                  for y, x in zip(*np.where(glyphs != " "))}
         cells.update(twinkle(self.stars, time, (218, 215, 243)))
         cells.update(falling_sparks(time))
+        cells.update(water_glints(self.water_sites, time))
         land = reveal(self.land, time)
         city = reveal(self.buildings, time)
         cells.update(land)
@@ -535,11 +581,14 @@ class Renderer:
                 ink = tuple(round(channel * gain) for channel in (255, 215, 148))
                 cells[x, y] = ("*" if depth > .51 else "+", ink)
         cells.update(reveal(self.hangers, time))
-        cells.update(reveal(self.ribs, time))
-        rocks = reveal(self.rocks, time)
-        cells.update(rocks)
+        bridge_lines = reveal(self.rails, time, shimmer=True)
+        bridge_lines.update(reveal(self.ribs, time, shimmer=True))
+        cells.update(bridge_lines)
+        woods = reveal(self.woods, time)
+        cells.update(woods)
 
-        for layer, shade in ((land, .33), (city, .31), (road_surface, .26), (cars, .31), (rocks, .23)):
+        for layer, shade in ((land, .33), (city, .26), (road_surface, .26), (cars, .31),
+                             (bridge_lines, .22), (woods, 0)):
             for (x, y), (_, ink) in layer.items():
                 if 0 <= x < COLS and 0 <= y < ROWS:
                     backdrop[y, x] = tuple(value * shade for value in ink)
