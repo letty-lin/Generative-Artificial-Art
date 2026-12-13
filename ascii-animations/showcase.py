@@ -1,13 +1,13 @@
 """Split-screen showcase: the animation on top, its own source code being typed out below it.
 
-    python showcase.py christmas_room      (or lantern_ascii / sky_lanterns / racket_ascii)
+    python showcase.py sunset_bridge
 
-Keys: Space pause · S screenshot · Esc quit.   Tweak CPS (typing speed) and PANEL_H below.
+Keys: Space pause · R replay · S screenshot · Esc quit.   Tweak CPS (typing speed) and PANEL_H below.
 Test: python showcase.py christmas_room --shot 6.0 out.png
 """
 import sys, os, re, importlib
 
-NAMES = ["christmas_room", "lantern_ascii", "sky_lanterns", "racket_ascii"]
+NAMES = ["christmas_room", "lantern_ascii", "sky_lanterns", "racket_ascii", "sunset_bridge"]
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 name = args[0].replace(".py", "") if args else "christmas_room"
 if name not in NAMES:
@@ -124,14 +124,18 @@ def main():
     t = elapsed = 0.0
     paused, shots = False, 0
     while True:
+        dt = clock.tick(30) / 1000.0
         for e in pygame.event.get():
             if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE):
                 return
             if e.type == pygame.KEYDOWN:
                 if e.key == pygame.K_SPACE: paused = not paused
+                elif e.key == pygame.K_r:
+                    t = elapsed = dt = 0.0
+                    paused = False
+                    band[0] = None
                 elif e.key == pygame.K_s:
                     shots += 1; pygame.image.save(screen, f"showcase_{shots}.png")
-        dt = clock.tick(30) / 1000.0
         if not paused:
             t += dt; elapsed += dt
             if LOOP and not getattr(mod, "HOLD", False): t %= LOOP

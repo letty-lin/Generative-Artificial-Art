@@ -21,7 +21,7 @@ python3 -m venv venv
 ./venv/bin/python lantern_ascii.py --shot 17 out.png
 ```
 
-## 四个动画
+## 动画场景
 
 | 文件 | 内容 | 时长 | 预览 |
 |---|---|---|---|
@@ -29,6 +29,13 @@ python3 -m venv venv
 | `sky_lanterns.py` | 孔明灯：星空、山与湖面倒影，暖橙色孔明灯从右下角湖面一盏盏点亮升空，有一盏大灯由远飘近再远去 | 16 秒，无缝循环 | `previews/sky_lanterns.png` |
 | `racket_ascii.py` | 球拍：红拍框白拍线随一颗上升的绿球同时长出，球到拍面中心即被打出，拍头转角度，不断有新球 | 持续循环打球 | `previews/racket.png` |
 | `christmas_room.py` | 圣诞树：松枝裙摆一层层落下，先白热再冷却成绿；白色光点绕树一圈圈画出金色灯带；彩球沿灯带弹出，树顶星星亮起，三份小礼物落下。房间只留壁炉，树和火互相映出暖光；两层飘雪。字符格更细（120×92） | 14 秒，无缝循环 | `previews/christmas_room.png` |
+| `sunset_bridge.py` | 落日过桥：云层由靛蓝转为绯红和金色，河面泛起倒影，双向车流穿过钢拱桥 | 14 秒后停留在暮色，云、水和车流继续运动 | [动图](#落日过桥预览) · [MP4](previews/sunset-crossing.mp4) |
+
+## 落日过桥预览
+
+![落日过桥的彩色 ASCII 动画，车流双向穿过钢拱桥，晚霞映在河面上](previews/sunset-crossing.gif)
+
+[查看 MP4 文件](previews/sunset-crossing.mp4)。在 GitHub 文件页点击 **Download raw file** 即可下载视频。
 
 ## 动画 + 代码同屏（录视频用）
 
@@ -38,7 +45,7 @@ python3 -m venv venv
 ./venv/bin/python showcase.py christmas_room
 ```
 
-把最后换成 `lantern_ascii`、`sky_lanterns` 或 `racket_ascii` 即可。打字速度是文件顶部的 `CPS`，代码区高度是 `PANEL_H`。
+也可以将场景名换成 `lantern_ascii`、`sky_lanterns`、`racket_ascii` 或 `sunset_bridge`。打字速度是文件顶部的 `CPS`，代码区高度是 `PANEL_H`。
 录屏：Mac 按 `Cmd+Shift+5`，框住窗口录制。
 
 ## 想改的话，从这里下手
