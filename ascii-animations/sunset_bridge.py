@@ -552,13 +552,26 @@ class Renderer:
     def water_effect(self, time):
         return water_glints(self.water_sites, time)
 
+    def air_effect(self, time):
+        cells = twinkle(self.stars, time, (218, 215, 243))
+        cells.update(falling_sparks(time))
+        return cells
+
+    def bridge_shape(self, time):
+        hangers = reveal(self.hangers, time)
+        lines = reveal(self.rails, time, shimmer=True)
+        lines.update(reveal(self.ribs, time, shimmer=True))
+        return hangers, lines
+
+    def atmosphere_cells(self, colors, glyphs):
+        return {(x, y): (glyphs[y, x], tuple(colors[y][x]))
+                for y, x in zip(*np.where(glyphs != " "))}
+
     def scene(self, time):
         colors, glyphs, backdrop = atmosphere(time)
         colors = colors.astype(np.uint8).tolist()
-        cells = {(x, y): (glyphs[y, x], tuple(colors[y][x]))
-                 for y, x in zip(*np.where(glyphs != " "))}
-        highlights = twinkle(self.stars, time, (218, 215, 243))
-        highlights.update(falling_sparks(time))
+        cells = self.atmosphere_cells(colors, glyphs)
+        highlights = self.air_effect(time)
         highlights.update(self.water_effect(time))
         cells.update(highlights)
         land = reveal(self.land, time)
@@ -584,9 +597,8 @@ class Renderer:
                 gain = min(1, .45 + (time - start) * 1.7)
                 ink = tuple(round(channel * gain) for channel in (255, 215, 148))
                 cells[x, y] = ("*" if depth > .51 else "+", ink)
-        cells.update(reveal(self.hangers, time))
-        bridge_lines = reveal(self.rails, time, shimmer=True)
-        bridge_lines.update(reveal(self.ribs, time, shimmer=True))
+        hangers, bridge_lines = self.bridge_shape(time)
+        cells.update(hangers)
         cells.update(bridge_lines)
         woods = reveal(self.woods, time)
         cells.update(woods)
