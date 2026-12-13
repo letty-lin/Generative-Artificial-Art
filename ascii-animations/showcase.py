@@ -7,7 +7,7 @@ Test: python showcase.py christmas_room --shot 6.0 out.png
 """
 import sys, os, re, importlib
 
-NAMES = ["christmas_room", "lantern_ascii", "sky_lanterns", "racket_ascii", "sunset_bridge"]
+NAMES = ["christmas_room", "lantern_ascii", "sky_lanterns", "racket_ascii", "sunset_bridge", "sunset_bridge_sparse"]
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 name = args[0].replace(".py", "") if args else "christmas_room"
 if name not in NAMES:

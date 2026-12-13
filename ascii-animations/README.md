@@ -30,6 +30,7 @@ python3 -m venv venv
 | `racket_ascii.py` | 球拍：红拍框白拍线随一颗上升的绿球同时长出，球到拍面中心即被打出，拍头转角度，不断有新球 | 持续循环打球 | `previews/racket.png` |
 | `christmas_room.py` | 圣诞树：松枝裙摆一层层落下，先白热再冷却成绿；白色光点绕树一圈圈画出金色灯带；彩球沿灯带弹出，树顶星星亮起，三份小礼物落下。房间只留壁炉，树和火互相映出暖光；两层飘雪。字符格更细（120×92） | 14 秒，无缝循环 | `previews/christmas_room.png` |
 | `sunset_bridge.py` | 落日过桥：先搭起地景、桥面和钢拱，再从太阳附近向外铺开晚霞。车流穿过逐盏点亮的桥灯，远城和高空闪起点点微光 | 约 22 秒进入暮色，水波、星光和车流继续运动 | [动图](#落日过桥预览) · [MP4](previews/sunset-crossing.mp4) |
+| `sunset_bridge_sparse.py` | 落日过桥稀疏版：字母和数字错时轮换，湖面的星芒短暂展开 | 搭建完成后，每帧约 2,500–3,500 个字符 | [动图](#落日过桥稀疏版) · [MP4](previews/sunset-crossing-sparse.mp4) |
 
 ## 落日过桥预览
 
@@ -43,6 +44,14 @@ python3 -m venv venv
 
 [查看高清静帧](previews/sunset-crossing-detail.png) · [查看 MP4 文件](previews/sunset-crossing.mp4)。在 GitHub 文件页点击 **Download raw file** 即可下载视频。
 
+## 落日过桥稀疏版
+
+在同一画幅里留出更多空白。大小写英文字母和数字以不同速度轮换，桥的线形符号保留轮廓。湖面光点从小点变成 `+` 或 `*`，带着短短的光芒亮一下再淡去。
+
+![落日过桥稀疏版，字符持续轮换，湖面闪出短星芒](previews/sunset-crossing-sparse.gif)
+
+[查看高清静帧](previews/sunset-crossing-sparse-detail.png) · [查看 MP4 文件](previews/sunset-crossing-sparse.mp4)
+
 ## 动画 + 代码同屏（录视频用）
 
 上面画面、下面代码一行行敲出来，和原视频一样：
@@ -51,7 +60,7 @@ python3 -m venv venv
 ./venv/bin/python showcase.py christmas_room
 ```
 
-也可以将场景名换成 `lantern_ascii`、`sky_lanterns`、`racket_ascii` 或 `sunset_bridge`。打字速度是文件顶部的 `CPS`，代码区高度是 `PANEL_H`。
+也可以将场景名换成 `lantern_ascii`、`sky_lanterns`、`racket_ascii`、`sunset_bridge` 或 `sunset_bridge_sparse`。打字速度是文件顶部的 `CPS`，代码区高度是 `PANEL_H`。
 录屏：Mac 按 `Cmd+Shift+5`，框住窗口录制。
 
 ## 想改的话，从这里下手

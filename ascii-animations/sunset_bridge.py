@@ -549,14 +549,18 @@ class Renderer:
             cells[pos] = (char, warm_ink)
         return cells
 
-    def frame(self, surface, time):
+    def water_effect(self, time):
+        return water_glints(self.water_sites, time)
+
+    def scene(self, time):
         colors, glyphs, backdrop = atmosphere(time)
         colors = colors.astype(np.uint8).tolist()
         cells = {(x, y): (glyphs[y, x], tuple(colors[y][x]))
                  for y, x in zip(*np.where(glyphs != " "))}
-        cells.update(twinkle(self.stars, time, (218, 215, 243)))
-        cells.update(falling_sparks(time))
-        cells.update(water_glints(self.water_sites, time))
+        highlights = twinkle(self.stars, time, (218, 215, 243))
+        highlights.update(falling_sparks(time))
+        highlights.update(self.water_effect(time))
+        cells.update(highlights)
         land = reveal(self.land, time)
         city = reveal(self.buildings, time)
         cells.update(land)
@@ -592,6 +596,9 @@ class Renderer:
             for (x, y), (_, ink) in layer.items():
                 if 0 <= x < COLS and 0 <= y < ROWS:
                     backdrop[y, x] = tuple(value * shade for value in ink)
+        return cells, backdrop, cars, highlights
+
+    def paint(self, surface, cells, backdrop):
         tiny = pygame.surfarray.make_surface(backdrop.astype(np.uint8).swapaxes(0, 1))
         if self.backdrop is None:
             self.backdrop = pygame.transform.scale(tiny, (W, H))
@@ -604,9 +611,13 @@ class Renderer:
             for (x, y), (char, ink) in cells.items() if char != " " and 0 <= x < COLS and 0 <= y < ROWS
         ], doreturn=False)
 
+    def frame(self, surface, time):
+        cells, backdrop, _, _ = self.scene(time)
+        self.paint(surface, cells, backdrop)
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+
+def main(renderer_type=Renderer, title=TITLE, screenshot_stem="sunset_bridge", description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--shot", nargs=2, metavar=("SECONDS", "OUTPUT"))
     args = parser.parse_args()
     if args.shot:
@@ -619,7 +630,7 @@ def main():
             parser.error("shot time must be a finite nonnegative number")
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         surface = pygame.Surface((W, H))
-        Renderer().frame(surface, time)
+        renderer_type().frame(surface, time)
         pygame.image.save(surface, output)
         return
 
@@ -628,8 +639,8 @@ def main():
     zoom = min(1, (desktop_w - 48) / W, (desktop_h - 88) / H)
     window = pygame.display.set_mode((round(W * zoom), round(H * zoom)))
     screen = window if zoom == 1 else pygame.Surface((W, H))
-    pygame.display.set_caption(TITLE)
-    renderer, clock = Renderer(), pygame.time.Clock()
+    pygame.display.set_caption(title)
+    renderer, clock = renderer_type(), pygame.time.Clock()
     time, paused, shots = 0.0, False, 0
     while True:
         elapsed = clock.tick(30) / 1000
@@ -646,7 +657,7 @@ def main():
                 time, elapsed, paused = 0.0, 0.0, False
             elif event.key == pygame.K_s:
                 shots += 1
-                pygame.image.save(screen, f"sunset_bridge_{shots}.png")
+                pygame.image.save(screen, f"{screenshot_stem}_{shots}.png")
         if not paused:
             time += elapsed
         renderer.frame(screen, time)
