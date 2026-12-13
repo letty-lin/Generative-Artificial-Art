@@ -14,25 +14,30 @@ import numpy as np
 import pygame
 
 TITLE = "ASCII Sunset Crossing"
-CW, CH, FONT_PX = 7, 11, 11
-COLS, ROWS = 120, 98
+CW, CH, FONT_PX = 5, 8, 8
+WORLD_W, WORLD_H = 120, 98
+DETAIL = 2
+COLS, ROWS = WORLD_W * DETAIL, WORLD_H * DETAIL
 W, H = COLS * CW, ROWS * CH
 MONO = "consolas,menlo,dejavusansmono,couriernew,monospace"
 BACKGROUND = (7, 8, 17)
-RAMP = np.array(list(" .,`:~+=*#%@"))
-X, Y = np.meshgrid(np.arange(COLS), np.arange(ROWS))
+X, Y = np.meshgrid(np.arange(COLS) / DETAIL, np.arange(ROWS) / DETAIL)
 HORIZON = 52
 SUN_X, SUN_Y = 91, 52.0
 DECK_START, TRAFFIC_START = 3.0, 7.1
 ARCH_START, ARCH_CLOSE, HANGERS_END = 7.1, 9.6, 10.6
 SUN_START, DUSK_START, DUSK_HOLD = 10.7, 18.0, 22.0
 
-CAR_COLORS = [(111, 117, 134), (122, 70, 59), (53, 85, 105), (143, 131, 121)]
+CAR_COLORS = [(108, 126, 150), (153, 76, 61), (50, 109, 127), (156, 140, 114)]
 
 
 def smooth(low, high, value):
     part = np.clip((value - low) / (high - low), 0, 1)
     return part * part * (3 - 2 * part)
+
+
+def grid(x, y):
+    return round(x * DETAIL), round(y * DETAIL)
 
 
 def road(depth, lane=0):
@@ -51,7 +56,7 @@ def line(cells, points, color, glyph=None):
     """Stamp a connected stroke in character cells."""
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
         dx, dy = x1 - x0, y1 - y0
-        steps = max(1, math.ceil(2 * max(abs(dx), abs(dy))))
+        steps = max(1, math.ceil(2 * DETAIL * max(abs(dx), abs(dy))))
         if abs(dy) < abs(dx) * .35:
             stroke = "_"
         elif abs(dx) < abs(dy) * .45:
@@ -59,7 +64,7 @@ def line(cells, points, color, glyph=None):
         else:
             stroke = chr(92) if dx * dy > 0 else "/"
         for i in range(steps + 1):
-            x, y = round(x0 + dx * i / steps), round(y0 + dy * i / steps)
+            x, y = grid(x0 + dx * i / steps, y0 + dy * i / steps)
             cells[x, y] = (glyph or stroke, color)
 
 
@@ -88,15 +93,15 @@ def landscape():
             scene[x, y] = (":~+^#"[rng.integers(5)], color)
 
     # Reflected trunks are interrupted by water; their crowns break the shore line.
-    for x in range(4, COLS, 3):
-        y = round(bank[0, x])
+    for x in range(4, WORLD_W, 3):
+        y = bank[0, x * DETAIL]
         height = rng.integers(1, 5)
         color = (56, 33, 42)
         line(scene, [(x, y + 1), (x, y - height)], color, "|")
-        for offset in (-1, 0, 1):
-            scene[x + offset, y - height] = ("+" if offset else "*", color)
+        for offset in (-1, -.5, 0, .5, 1):
+            scene[grid(x + offset, y - height)] = ("^" if offset else "*", color)
         if height > 2:
-            scene[x, y + 2] = (":", (101, 54, 55))
+            scene[grid(x, y + 2)] = (":", (101, 54, 55))
 
     roadway = {}
     for y, x in zip(*np.where(deck)):
@@ -162,21 +167,22 @@ def bridge():
 def road_lights(roadway):
     """Add bulbs along the rails and associate nearby asphalt with each bulb."""
     poles, bulbs, pools = {}, [], []
-    road_cells = np.array(list(roadway))
+    road_indices = np.array(list(roadway))
+    road_cells = road_indices / DETAIL
     for index, depth in enumerate(np.linspace(.23, .94, 9)):
         side = (-1, 1)[index % 2]
         foot_x, foot_y = road(depth, 1.02 * side)
-        lamp_x = round(foot_x - side * (.5 + depth))
-        lamp_y = round(foot_y - 1.2 - 2.5 * depth)
+        lamp_x = foot_x - side * (.5 + depth)
+        lamp_y = foot_y - 1.2 - 2.5 * depth
         start = 5.8 + index * .31
         timed_line(poles, [(foot_x, foot_y), (foot_x, lamp_y), (lamp_x, lamp_y)],
                    [start - .15] * 2, (134, 110, 93))
-        bulbs.append((lamp_x, lamp_y, start, depth))
+        bulbs.append((*grid(lamp_x, lamp_y), start, depth))
         pool_x, pool_y = road(depth, .62 * side)
         distance = ((road_cells[:, 0] - pool_x) / (1.1 + 4 * depth)) ** 2
         distance += ((road_cells[:, 1] - pool_y) / (.8 + 2.1 * depth)) ** 2
         pools.extend((tuple(pos), start, (1 - float(radius)) ** .75)
-                     for pos, radius in zip(road_cells[distance < 1], distance[distance < 1]))
+                     for pos, radius in zip(road_indices[distance < 1], distance[distance < 1]))
     return poles, bulbs, pools
 
 
@@ -189,9 +195,9 @@ def foreground():
     rock_top += .65 * np.sin(X * .68)
     for y, x in zip(*np.where(Y >= rock_top)):
         edge = y - rock_top[y, x]
-        shelf = .5 + .5 * math.sin(x * .43 + y * 1.1)
+        shelf = .5 + .5 * math.sin(X[y, x] * .43 + Y[y, x] * 1.1)
         light = .12 + (.73 if edge < 2 else .43) * shelf * rng.uniform(.55, 1)
-        light *= np.interp(x, [0, 21, 40, 77], [.37, .45, 1, .64])
+        light *= np.interp(X[y, x], [0, 21, 40, 77], [.37, .45, 1, .64])
         color = tuple(int(dark + light * tint) for dark, tint in zip((24, 26, 35), (123, 100, 97)))
         cells[x, y] = ("_/-:=+%#"[rng.integers(8)], color)
 
@@ -203,87 +209,141 @@ def foreground():
             tip_y = crown[1] + rng.uniform(-height * .43, height * .46)
             branch = (root[0] * .33 + crown[0] * .67, root[1] * .33 + crown[1] * .67)
             line(cells, [branch, (tip_x, tip_y)], (55, 37, 43))
-            for _ in range(7):
-                x = round(tip_x + rng.normal(0, 1.5))
-                y = round(tip_y + rng.normal(0, .9))
+            for _ in range(12):
+                x, y = grid(tip_x + rng.normal(0, 1.5), tip_y + rng.normal(0, .9))
                 brightness = rng.integers(23, 64)
                 cells[x, y] = (".:,*+"[rng.integers(5)],
                                (brightness + 19, brightness, brightness - 4))
     return cells
 
 
+# Low-contrast stipple breaks up repeated characters without shifting the light.
+TEXTURE = np.random.default_rng(95).random(X.shape)
+SKY_GLYPHS = np.array(list("   `.,:;'il!o"))
+WATER_GLYPHS = np.array(list(" `.,:_~"))
+SUN_GLYPHS = np.array(list(".:oO#%@"))
+SKY_STOPS = (0, .09, .27, .49, .72, 1)
+SUNSET_COLORS = ((255, 202, 113), (247, 122, 60), (207, 59, 127),
+                 (123, 52, 131), (49, 48, 114), (23, 34, 83))
+
+
+def sky_tint(height):
+    return np.stack([np.interp(height, SKY_STOPS, channel)
+                     for channel in zip(*SUNSET_COLORS)], axis=-1)
+
+
 def atmosphere(time):
-    """Light irregular cloud edges as the sunset front reaches each cell."""
-    dx = X - SUN_X
-    dy = SUN_Y - Y
+    """A continuous pool of sunset color behind finely stippled cloud glyphs."""
+    dx, dy = X - SUN_X, SUN_Y - Y
     altitude = np.clip(dy / HORIZON, 0, 1)
-    sweep = np.arctan2(dy + 2, dx)
-    drift = time * .12
-    cloud = (
-        .52 * np.sin(4 * sweep + dy * .32 + 1.6 * np.sin(X * .048 - drift))
-        + .29 * np.cos(X * .123 + Y * .26 + 1.1 * np.sin(Y * .18 + drift * .7))
-        + .14 * np.sin(X * .254 - Y * .39 - drift * 1.7)
-        + .05 * np.cos(X * .67 + Y * .56 + drift)
-    )
-    body = smooth(-.50, .42, cloud)
-    edge = smooth(-.36, -.07, cloud) * (1 - smooth(-.04, .34, cloud))
-    distance = np.hypot(dx * .79, dy * 1.52)
-    distance += 4 * np.sin(3 * sweep) + 3 * np.cos(dx * .13 - dy * .23)
-    distance = np.maximum(distance, 0)
-    reach = 5 + 82 * smooth(SUN_START + .35, 17.8, time)
-    ignition = smooth(SUN_START, SUN_START + .55, time)
-    arrival = ignition * (1 - smooth(reach - 10, reach + 3, distance))
+    drift = time * .13
+    # Broad interleaved fields give the clouds soft edges and mixed orientations.
+    cloud = (.48 * np.sin(Y * .17 + X * .075 + 1.6 * np.sin(X * .034 - drift))
+             + .32 * np.cos(X * .16 - Y * .10 + np.sin(Y * .10 + drift * .5))
+             + .15 * np.sin(Y * .36 + X * .23 - drift * 1.24)
+             + .05 * np.cos(X * .61 - Y * .43 + drift))
+    volume = smooth(-.62, .66, cloud)
+    distance = np.hypot(dx * .70, dy * 1.35)
+    ignition = smooth(SUN_START, SUN_START + .70, time)
+    reach = 1 + 134 * smooth(SUN_START, 17.9, time)
+    arrival = ignition * (1 - smooth(reach - 24, reach + 3, distance))
     dusk = smooth(DUSK_START, DUSK_HOLD, time)
-    heat = (1 - smooth(3, 37, distance)) * (1 - .48 * dusk)
-    ember = 1 - smooth(24, 91, distance)
-    base = np.array((54, 42, 85)) + altitude[..., None] * np.array((-10, 5, 21))
-    red = np.array((184, 54, 146)) + ember[..., None] * np.array((70, 23, -87))
-    glow = red + heat[..., None] * (np.array((255, 221, 145)) - red)
-    wisps = .5 + .5 * np.cos(Y * .55 - X * .19 + 1.3 * np.sin(X * .092 + drift))
-    lit = arrival * (.32 + .44 * edge + .17 * (1 - body) + .11 * wisps) * (1 - .38 * dusk)
-    sky = base + lit[..., None] * (glow - base)
-    sky_level = (.03 + .18 * smooth(0, 3, time) * body
-                 + arrival * (.19 + .28 * edge + .16 * body + .26 * heat + .09 * wisps) * (1 - .19 * dusk))
+    haze = np.exp(-((dx / 30) ** 2 + (dy / 12) ** 2))
+    hue_height = np.clip(altitude * .83 + .088 * volume + .12 * (1 - np.exp(-abs(dx) / 40)), 0, 1)
+    sunset = sky_tint(hue_height)
+    sunset += (np.array((255, 213, 131)) - sunset) * (.64 * haze[..., None])
+    sunset *= (.79 + .21 * volume * (1 - .55 * altitude))[..., None]
+    blue = np.array((22, 29, 60)) + altitude[..., None] * np.array((-5, 4, 19))
+    sunlit = arrival * (1 - .51 * dusk)
+    sky = blue + (sunset - blue) * sunlit[..., None]
+    early = .27 + .73 * smooth(.6, 3, time)
+    sky_bg = sky * ((.32 + .17 * arrival) * early)[..., None]
+    sky_ink = sky * (1.02 + .30 * volume)[..., None]
+    sky_density = (.15 + .55 * volume) * (.47 + .53 * sunlit) * early
+    sky_chars = SKY_GLYPHS[np.minimum(len(SKY_GLYPHS) - 1,
+                                     (sky_density * 8 + TEXTURE * 5).astype(int))]
 
-    # A compact semicircle grows from the same point that lights the clouds.
+    radius = 1 + 6.9 * smooth(SUN_START, 13, time)
     disc = np.hypot(dx, dy * 1.55)
-    radius = 1 + 6.9 * smooth(SUN_START, 13.0, time)
-    solar = (1 - smooth(radius - 1, radius + .6, disc)) * ignition
-    solar *= (1 - .45 * dusk)
-    sun_ink = np.array((255, 234, 179)) - dusk * np.array((6, 53, 67))
-    sky = sky + solar[..., None] * (sun_ink - sky)
-    sky_level = np.maximum(sky_level, solar)
+    solar = (1 - smooth(radius - .7, radius + .4, disc)) * ignition * (1 - .62 * dusk)
+    sun_ink = np.array((255, 239, 190)) - dusk * np.array((3, 52, 84))
+    sky_ink += solar[..., None] * (sun_ink - sky_ink)
+    sky_bg += solar[..., None] * (sun_ink * .55 - sky_bg)
+    sky_chars = np.where(solar > .17, SUN_GLYPHS[(solar * 3.4 + TEXTURE * 2.5).astype(int)], sky_chars)
 
-    # The same light reaches the water first below the sun, then spreads.
     water_depth = np.clip((Y - 62) / 36, 0, 1)
-    wave = np.sin(Y * 1.44 + X * .13 + time * 1.9) + .59 * np.sin(Y * .7 - X * .29 - time * 1.4)
+    wave = (np.sin(Y * (1.62 - .33 * water_depth) + X * .12 + time * 1.9
+                   + .83 * np.sin(X * .28 + time * .8))
+            + .59 * np.sin(Y * .78 - X * .31 - time * 1.4)
+            + .30 * np.sin(Y * 2.26 + X * .71 + time * 1.2))
     glints = smooth(-.1, 1.37, wave)
     reflection = np.exp(-((dx + wave * 2) / (13 + 31 * water_depth)) ** 2)
     wet_distance = np.hypot(dx * .98, (Y - 61) * 1.6)
     reflected_light = reflection * (1 - smooth(reach - 15, reach, wet_distance))
-    reflected_light *= ignition * (.19 + .81 * glints) * (1 - .52 * dusk)
-    river_base = np.array((54, 41, 69))
+    reflected_light *= ignition * (.20 + .80 * glints) * (1 - .52 * dusk)
+    river_base = np.array((64, 48, 84))
     river = river_base + reflected_light[..., None] * (sun_ink - river_base)
-    water_level = (.10 + .16 * glints) * smooth(1.1, 3.0, time) + .60 * reflected_light
+    water_level = (.10 + .24 * glints) * smooth(1.1, 3.0, time) + .45 * reflected_light
+    water_chars = WATER_GLYPHS[np.minimum(len(WATER_GLYPHS) - 1,
+                                          (water_level * 8 + TEXTURE * 2.3).astype(int))]
 
     above = Y < skyline(X)
-    colors = np.where(above[..., None], sky, river)
-    intensity = np.where(above, sky_level, water_level)
-    glyphs = RAMP[np.clip(np.rint(intensity * (len(RAMP) - 1)).astype(int), 0, len(RAMP) - 1)]
-    return colors, glyphs
+    colors = np.where(above[..., None], sky_ink, river)
+    glyphs = np.where(above, sky_chars, water_chars)
+    river_tint = river * (.16 + .24 * reflected_light[..., None])
+    river_tint += (arrival * reflection * (1 - .6 * dusk))[..., None] * np.array((25, 8, 16))
+    backdrop = np.where(above[..., None], sky_bg, river_tint)
+    return np.clip(colors, 0, 255), glyphs, np.maximum(backdrop, BACKGROUND)
 
 
-def light_points():
+def cityscape():
+    """Three groups of individually drawn buildings sit between the far ridges."""
     rng = np.random.default_rng(49)
-    windows = []
-    for center, width in ((14, 6), (46, 10), (73, 8), (107, 5)):
-        for _ in range(12):
-            x = center + rng.integers(-width, width + 1)
-            y = round(skyline(x)) + rng.integers(2, 8)
-            windows.append((x, y, rng.uniform(1.7, 5.2), rng.uniform(0, math.tau)))
-    stars = [(rng.integers(2, COLS - 1), rng.integers(2, 30),
-              rng.uniform(16.8, 22.8), rng.uniform(0, math.tau)) for _ in range(31)]
-    return windows, stars
+    buildings, windows = {}, []
+    groups = ((5, 21, 3.1), (41, 77, 8.5), (99, 117, 5.2))
+    for left, right, tallest in groups:
+        x = left
+        while x < right:
+            width = rng.uniform(1.9, 4.3)
+            span = min(x + width, right)
+            center = (left + right) * .5
+            shape = 1 - .57 * abs(x - center) / ((right - left) * .5)
+            height = rng.uniform(.41, 1.05) * tallest * shape
+            roof = skyline(x) + 3 - height
+            base = skyline(x) + rng.uniform(3.3, 4.7)
+            x0, y0 = grid(x, roof)
+            x1, y1 = grid(span, base)
+            start = 1.4 + x * .012 + rng.uniform(0, .28)
+            facade = tuple(int(channel + rng.integers(-6, 7)) for channel in (56, 49, 68))
+            for col in range(x0, x1 + 1):
+                for row in range(y0, y1 + 1):
+                    if row == y0:
+                        char, ink = "_", (91, 77, 92)
+                    elif col == x0 or col == x1:
+                        char, ink = "|", facade
+                    elif (row - y0) % 4 == 1:
+                        char, ink = ".", (72, 64, 79)
+                    else:
+                        char = "|" if (col - x0) % 4 == 0 else " "
+                        ink = facade
+                    buildings[col, row] = (char, ink, start + (y1 - row) * .035)
+                    if (col - x0) % 2 == 1 and (row - y0) % 2 == 0 and row > y0 + 1 and col < x1:
+                        if rng.random() > .33:
+                            windows.append((col, row, start + .6 + rng.uniform(0, 2.2),
+                                            rng.uniform(0, math.tau)))
+            if height > 4.1:
+                cap = {}
+                midpoint = (x + span) * .5
+                step = min(.72, height * .12)
+                line(cap, [(x + .52, roof), (x + .52, roof - step),
+                           (span - .52, roof - step), (span - .52, roof)], (106, 85, 104))
+                line(cap, [(midpoint, roof - step), (midpoint, roof - height * .27)], (121, 94, 117), "|")
+                for position, (char, ink) in cap.items():
+                    buildings[position] = (char, ink, start + .48)
+            x = span + rng.uniform(.5, 1.1)
+    stars = [(*grid(rng.integers(2, WORLD_W - 1), rng.integers(2, 30)),
+              rng.uniform(16.8, 22.8), rng.uniform(0, math.tau)) for _ in range(45)]
+    return buildings, windows, stars
 
 
 def twinkle(points, time, color):
@@ -305,8 +365,8 @@ def falling_sparks(time):
         age = ((time - start) % 8.7) / duration
         if age >= 1:
             continue
-        x = round(origin + side * (5 * age + 1.2 * math.sin(age * 5)))
-        y = round(7 + origin % 12 + 15 * age)
+        x, y = grid(origin + side * (5 * age + 1.2 * math.sin(age * 5)),
+                    7 + origin % 12 + 15 * age)
         strength = min(1, age * 7) * (1 - age)
         ink = tuple(round(channel * strength) for channel in (240, 215, 183))
         cells[x, y] = ("*" if age < .4 else "+", ink)
@@ -326,6 +386,53 @@ def reveal(strokes, time):
     return cells
 
 
+def draw_vehicle(cells, depth, lane, approaching, body, van):
+    light = (255, 230, 177) if approaching else (255, 77, 60)
+    x, y = road(depth, lane)
+    if depth < .19:
+        cells[grid(x, y)] = (".", light)
+        return
+    if depth < .31:
+        head_x, head_y = grid(x, y)
+        for offset in (-1, 1):
+            cells[head_x + offset, head_y] = (".", light)
+        return
+
+    length = .020 + (.029 if van else .020) * depth
+    back_x, back_y = grid(*road(depth - length, lane))
+    near_x, near_y = grid(*road(depth + length, lane))
+    roof_y = back_y - (1 if van or depth > .57 else 0)
+    height = near_y - roof_y
+    half = max(2, round((.55 + 1.85 * depth) * DETAIL))
+    metal = tuple(min(255, channel + 42) for channel in body)
+    trim = tuple(min(255, channel + 74) for channel in body)
+    glass = (70, 98, 134) if approaching else (71, 78, 105)
+    for index in range(height + 1):
+        row = roof_y + index
+        part = index / height
+        center = round(back_x + (near_x - back_x) * part)
+        inset = round(half * (.35 if van else .49)) if index == 0 else 1 if part < .48 else 0
+        width = half - inset
+        for offset in range(-width, width + 1):
+            outside = abs(offset) == width
+            if index == 0:
+                char, ink = ("/" if offset < 0 else chr(92), trim) if outside else ("_", trim)
+            elif index == height:
+                if abs(offset) == max(1, width - 1):
+                    char, ink = ("o" if depth > .64 else ":", light)
+                elif outside:
+                    char, ink = ("[" if offset < 0 else "]", trim)
+                else:
+                    char, ink = ("-" if offset else "=", (106, 101, 109))
+            elif part < (.67 if van else .52):
+                char, ink = ("|" if outside else ":" if offset % 2 else ".", trim if outside else glass)
+            elif outside:
+                char, ink = ("[" if offset < 0 else "]", trim)
+            else:
+                char, ink = (":" if offset % 2 else ".", metal)
+            cells[center + offset, row] = (char, ink)
+
+
 def traffic(time):
     """Cars wrap outside the visible road; each lane has a steady flow."""
     cars = []
@@ -342,25 +449,7 @@ def traffic(time):
 
     cells = {}
     for depth, lane, approaching, body, van in sorted(cars):
-        x, y = road(depth, lane)
-        light = (255, 222, 169) if approaching else (246, 68, 52)
-        if depth < .34:
-            cells[round(x), round(y)] = ("." if depth < .19 else ":", light)
-            continue
-        half = max(1, round(2.2 * depth))
-        length = .030 + (.025 if van else .013) * depth
-        front_x, front_y = map(round, road(depth + length, lane))
-        top_x, top_y = map(round, road(depth, lane))
-        rear_x, rear_y = map(round, road(depth - length, lane))
-        shadow = (38, 33, 46)
-        glass = (53, 52, 70)
-        line(cells, [(rear_x, rear_y), (front_x, front_y)], body, "#")
-        line(cells, [(rear_x - half, rear_y), (rear_x + half, rear_y)], body, "=")
-        line(cells, [(top_x - half, top_y), (top_x + half, top_y)], glass, "+" if van else "=")
-        line(cells, [(front_x - half, front_y), (front_x + half, front_y)], shadow, "=")
-        cells[front_x, front_y] = ("-", body)
-        for side in (-1, 1):
-            cells[front_x + side * half, front_y] = ("*" if depth > .65 else "+", light)
+        draw_vehicle(cells, depth, lane, approaching, body, van)
     return cells
 
 
@@ -370,26 +459,27 @@ class Renderer:
         self.font = pygame.font.SysFont(MONO, FONT_PX)
         self.glyphs = {}
         land, roadway, markings = landscape()
-        horizon = skyline(np.arange(COLS))
+        horizon = skyline(np.arange(COLS) / DETAIL)
         self.land = {
-            (x, y): (char, ink, .17 + .014 * x + .072 * max(0, y - horizon[x]))
+            (x, y): (char, ink, .17 + .014 * x / DETAIL + .072 * max(0, y / DETAIL - horizon[x]))
             for (x, y), (char, ink) in land.items()
         }
         self.rocks = {
-            (x, y): (char, ink, 1.15 + .014 * max(0, x) + .045 * (ROWS - y)
-                     + .19 * math.sin((x // 4) * 1.7 + (y // 3)))
+            (x, y): (char, ink, 1.15 + (.014 * max(0, x) + .045 * (ROWS - y)) / DETAIL
+                     + .19 * math.sin((x // 8) * 1.7 + (y // 6)))
             for (x, y), (char, ink) in foreground().items()
         }
         self.roadway = self.road_reveal(roadway)
         self.markings = self.road_reveal(markings, delay=.29)
         self.ribs, self.hangers = bridge()
         self.poles, self.bulbs, self.pools = road_lights(roadway)
-        self.windows, self.stars = light_points()
+        self.buildings, self.windows, self.stars = cityscape()
+        self.backdrop = None
 
     @staticmethod
     def road_reveal(cells, delay=0):
         return {
-            (x, y): (char, ink, DECK_START + .077 * max(0, y - HORIZON) + delay)
+            (x, y): (char, ink, DECK_START + .077 * max(0, y / DETAIL - HORIZON) + delay)
             for (x, y), (char, ink) in cells.items()
         }
 
@@ -415,19 +505,23 @@ class Renderer:
         return cells
 
     def frame(self, surface, time):
-        surface.fill(BACKGROUND)
-        colors, glyphs = atmosphere(time)
-        colors = np.clip(colors, 0, 255).astype(np.uint8).tolist()
+        colors, glyphs, backdrop = atmosphere(time)
+        colors = colors.astype(np.uint8).tolist()
         cells = {(x, y): (glyphs[y, x], tuple(colors[y][x]))
                  for y, x in zip(*np.where(glyphs != " "))}
         cells.update(twinkle(self.stars, time, (218, 215, 243)))
         cells.update(falling_sparks(time))
         land = reveal(self.land, time)
+        city = reveal(self.buildings, time)
         cells.update(land)
-        cells.update({pos: glyph for pos, glyph in twinkle(self.windows, time, (243, 181, 109)).items()
-                      if pos in land})
-        cells.update(self.lit_road(time))
+        cells.update(city)
+        for pos, (char, ink) in twinkle(self.windows, time, (255, 204, 127)).items():
+            if pos in city:
+                cells[pos] = ("o" if char == "*" else ":" if char == "+" else ".", ink)
+        road_surface = self.lit_road(time)
+        cells.update(road_surface)
 
+        cars = {}
         if time >= TRAFFIC_START:
             drive_time = time - TRAFFIC_START
             fade = min(1, drive_time / 1.25)
@@ -442,11 +536,23 @@ class Renderer:
                 cells[x, y] = ("*" if depth > .51 else "+", ink)
         cells.update(reveal(self.hangers, time))
         cells.update(reveal(self.ribs, time))
-        cells.update(reveal(self.rocks, time))
+        rocks = reveal(self.rocks, time)
+        cells.update(rocks)
+
+        for layer, shade in ((land, .33), (city, .31), (road_surface, .26), (cars, .31), (rocks, .23)):
+            for (x, y), (_, ink) in layer.items():
+                if 0 <= x < COLS and 0 <= y < ROWS:
+                    backdrop[y, x] = tuple(value * shade for value in ink)
+        tiny = pygame.surfarray.make_surface(backdrop.astype(np.uint8).swapaxes(0, 1))
+        if self.backdrop is None:
+            self.backdrop = pygame.transform.scale(tiny, (W, H))
+        else:
+            pygame.transform.scale(tiny, (W, H), self.backdrop)
+        surface.blit(self.backdrop, (0, 0))
 
         surface.blits([
             (self.glyph(char, tuple(channel // 8 * 8 + 3 for channel in ink)), (x * CW, y * CH))
-            for (x, y), (char, ink) in cells.items() if 0 <= x < COLS and 0 <= y < ROWS
+            for (x, y), (char, ink) in cells.items() if char != " " and 0 <= x < COLS and 0 <= y < ROWS
         ], doreturn=False)
 
 
@@ -469,7 +575,10 @@ def main():
         return
 
     pygame.display.init()
-    screen = pygame.display.set_mode((W, H))
+    desktop_w, desktop_h = pygame.display.get_desktop_sizes()[0]
+    zoom = min(1, (desktop_w - 48) / W, (desktop_h - 88) / H)
+    window = pygame.display.set_mode((round(W * zoom), round(H * zoom)))
+    screen = window if zoom == 1 else pygame.Surface((W, H))
     pygame.display.set_caption(TITLE)
     renderer, clock = Renderer(), pygame.time.Clock()
     time, paused, shots = 0.0, False, 0
@@ -492,6 +601,8 @@ def main():
         if not paused:
             time += elapsed
         renderer.frame(screen, time)
+        if screen is not window:
+            window.blit(pygame.transform.smoothscale(screen, window.get_size()), (0, 0))
         pygame.display.flip()
 
 

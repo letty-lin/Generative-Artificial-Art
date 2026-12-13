@@ -35,9 +35,11 @@ python3 -m venv venv
 
 桥面约在第 3 秒开始铺设，第 7 秒开始架拱，第 11 秒左右出现太阳。预览最后保留了几秒暮色。
 
+场景使用 240 × 196 的字符网格。天空的底色从橙金过渡到玫紫和靛蓝，云层保留细小字符纹理。全分辨率 MP4 可以看清车窗、车灯和远处楼群的窗格。
+
 ![落日过桥的彩色 ASCII 动画，车流双向穿过钢拱桥，晚霞映在河面上](previews/sunset-crossing.gif)
 
-[查看 MP4 文件](previews/sunset-crossing.mp4)。在 GitHub 文件页点击 **Download raw file** 即可下载视频。
+[查看高清静帧](previews/sunset-crossing-detail.png) · [查看 MP4 文件](previews/sunset-crossing.mp4)。在 GitHub 文件页点击 **Download raw file** 即可下载视频。
 
 ## 动画 + 代码同屏（录视频用）
 

@@ -118,7 +118,11 @@ def main():
         pygame.image.save(screen, sys.argv[i + 2])
         return
 
-    screen = pygame.display.set_mode((W, H + PANEL_H))
+    desktop_w, desktop_h = pygame.display.get_desktop_sizes()[0]
+    full_h = H + PANEL_H
+    zoom = min(1, (desktop_w - 48) / W, (desktop_h - 88) / full_h)
+    window = pygame.display.set_mode((round(W * zoom), round(full_h * zoom)))
+    screen = window if zoom == 1 else pygame.Surface((W, full_h))
     pygame.display.set_caption(f"{mod.TITLE} + code")
     clock = pygame.time.Clock()
     t = elapsed = 0.0
@@ -142,6 +146,8 @@ def main():
         ren.frame(anim, t)
         screen.blit(anim, (0, 0))
         draw_code(screen, elapsed)
+        if screen is not window:
+            window.blit(pygame.transform.smoothscale(screen, window.get_size()), (0, 0))
         pygame.display.flip()
 
 
