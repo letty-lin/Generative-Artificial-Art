@@ -30,7 +30,7 @@ python3 -m venv venv
 | `racket_ascii.py` | 球拍：红拍框白拍线随一颗上升的绿球同时长出，球到拍面中心即被打出，拍头转角度，不断有新球 | 持续循环打球 | `previews/racket.png` |
 | `christmas_room.py` | 圣诞树：松枝裙摆一层层落下，先白热再冷却成绿；白色光点绕树一圈圈画出金色灯带；彩球沿灯带弹出，树顶星星亮起，三份小礼物落下。房间只留壁炉，树和火互相映出暖光；两层飘雪。字符格更细（120×92） | 14 秒，无缝循环 | `previews/christmas_room.png` |
 | `sunset_bridge.py` | 落日过桥：先搭起地景、桥面和钢拱，再从太阳附近向外铺开晚霞。车流穿过逐盏点亮的桥灯，远城和高空闪起点点微光 | 约 22 秒进入暮色，水波、星光和车流继续运动 | [动图](#落日过桥预览) · [MP4](previews/sunset-crossing.mp4) |
-| `sunset_bridge_sparse.py` | 落日过桥稀疏版：纯黑画面上的大号彩色字符错时轮换，湖面闪出短星芒 | 搭建完成后，每帧约 1,200–1,350 个字符 | [动图](#落日过桥稀疏版) · [MP4](previews/sunset-crossing-sparse.mp4) |
+| `sunset_bridge_sparse.py` | 落日过桥字符版：大号彩色字符填出车身、建筑和桥面，醒目的括号勾勒边缘 | 随场景搭建，湖面星芒持续闪动 | [动图](#落日过桥稀疏版) · [MP4](previews/sunset-crossing-sparse.mp4) |
 
 ## 落日过桥预览
 
@@ -46,11 +46,30 @@ python3 -m venv venv
 
 ## 落日过桥稀疏版
 
-背景纯黑，晚霞、桥灯和水面的颜色都由字符呈现。稀疏版使用 120 × 98 的大字符网格，字符集限于 `a e t x B Q 0 8 # & $`、括号、`+` 和 `*`。桥和晚霞在同一位置直接换成形状相近的字符，水面的星芒则错开亮起、淡去。
+默认使用 80 × 69 的网格和 22 像素的等宽字体。背景纯黑，晚霞、桥灯和水面的颜色都由字符呈现。桥面、车身和楼体的内部更密实，边缘仍按方向使用括号。亮度越高，字符笔画越密。桥和晚霞在原位换字，只有水面的星芒错开闪烁。
 
 ![落日过桥稀疏版，字符持续轮换，湖面闪出短星芒](previews/sunset-crossing-sparse.gif)
 
-[查看高清静帧](previews/sunset-crossing-sparse-detail.png) · [查看 MP4 文件](previews/sunset-crossing-sparse.mp4)
+[查看新版对比图](previews/sunset-crossing-character-comparison.png) · [查看高清静帧](previews/sunset-crossing-sparse-detail.png) · [查看 MP4 文件](previews/sunset-crossing-sparse.mp4)
+
+从本目录运行 `./venv/bin/python sunset_bridge_sparse.py --help` 可查看独立的渲染选项。
+
+| 参数 | 默认值 | 调整内容 |
+|---|---|---|
+| `--font-size` | `22` | 字号（像素） |
+| `--cell-width` | `15` | 字符格的横向间距（像素） |
+| `--cell-height` | `23` | 字符格的纵向间距（像素） |
+| `--glyph-pools` | `tx ae$ 0&#Q B8Q#` | 按亮度从低到高排列的四组字符 |
+| `--surface-density` | `0.86` | 物体内部和环境纹理的覆盖率（0–1） |
+| `--background-opacity` | `0` | 环境底色的比例（0–1） |
+| `--glow-intensity` | `0.13` | 字符柔光的强度（0–1） |
+
+```bash
+./venv/bin/python sunset_bridge_sparse.py --shot 17 sunset.png \
+  --font-size 22 --cell-width 15 --cell-height 23 \
+  --glyph-pools tx 'ae$' '0&#Q' 'B8Q#' \
+  --surface-density 0.86 --background-opacity 0 --glow-intensity 0.13
+```
 
 ## 动画 + 代码同屏（录视频用）
 

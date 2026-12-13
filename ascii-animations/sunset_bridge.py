@@ -628,10 +628,10 @@ class Renderer:
         self.paint(surface, cells, backdrop)
 
 
-def main(renderer_type=Renderer, title=TITLE, screenshot_stem="sunset_bridge", description=__doc__):
+def main(renderer_type=Renderer, title=TITLE, screenshot_stem="sunset_bridge", description=__doc__, *, argv=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--shot", nargs=2, metavar=("SECONDS", "OUTPUT"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.shot:
         stamp, output = args.shot
         try:
